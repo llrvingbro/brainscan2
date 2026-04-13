@@ -1,0 +1,170 @@
+﻿[
+  {
+    "id": "obj_001",
+    "task_group": "arithmetic",
+    "prompt": "Solve this carefully. What is 17 + 26? Return only the final number.",
+    "expected_answer": "43",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_002",
+    "task_group": "shopping",
+    "prompt": "Solve this carefully. If one notebook costs 8 dollars and I buy 3 notebooks, how many dollars do I pay in total? Return only the final number.",
+    "expected_answer": "24",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_003",
+    "task_group": "arithmetic",
+    "prompt": "Solve this carefully. What is 9 times 7? Return only the final number.",
+    "expected_answer": "63",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_004",
+    "task_group": "geometry",
+    "prompt": "Solve this carefully. A rectangle has length 5 and width 4. What is its area? Return only the final number.",
+    "expected_answer": "20",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_005",
+    "task_group": "arithmetic",
+    "prompt": "Solve this carefully. What is 100 minus 37? Return only the final number.",
+    "expected_answer": "63",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_006",
+    "task_group": "fractions",
+    "prompt": "Solve this carefully. If a pizza is cut into 8 equal slices and I eat 2 slices, how many slices are left? Return only the final number.",
+    "expected_answer": "6",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_007",
+    "task_group": "division",
+    "prompt": "Solve this carefully. What is 12 divided by 3? Return only the final number.",
+    "expected_answer": "4",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_008",
+    "task_group": "rate",
+    "prompt": "Solve this carefully. If a train travels 60 miles in 1 hour, how many miles does it travel in 2 hours at the same speed? Return only the final number.",
+    "expected_answer": "120",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_009",
+    "task_group": "multi_step",
+    "prompt": "Solve this carefully. Compute 14 + 18 - 7. Return only the final number.",
+    "expected_answer": "25",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_010",
+    "task_group": "multi_step",
+    "prompt": "Solve this carefully. Compute 45 divided by 5, then add 6. Return only the final number.",
+    "expected_answer": "15",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_011",
+    "task_group": "multi_step",
+    "prompt": "Solve this carefully. Compute 16 times 4, then subtract 9. Return only the final number.",
+    "expected_answer": "55",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_012",
+    "task_group": "multi_step",
+    "prompt": "Solve this carefully. Compute 72 divided by 8, then add 15. Return only the final number.",
+    "expected_answer": "24",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_013",
+    "task_group": "counting",
+    "prompt": "Solve this carefully. There are 18 red balls and 27 blue balls in a box. If 9 balls are removed, how many balls remain? Return only the final number.",
+    "expected_answer": "36",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_014",
+    "task_group": "budget",
+    "prompt": "Solve this carefully. Mia saves 12 dollars each day for 6 days, then spends 17 dollars. How many dollars does she have left? Return only the final number.",
+    "expected_answer": "55",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_015",
+    "task_group": "counting",
+    "prompt": "Solve this carefully. A teacher has 3 boxes of pencils with 14 pencils in each box, and then receives 8 extra pencils. How many pencils are there in total? Return only the final number.",
+    "expected_answer": "50",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_016",
+    "task_group": "shopping",
+    "prompt": "Solve this carefully. A ticket costs 25 dollars. If Leo buys 4 tickets and then uses a 10 dollar coupon on the total bill, how many dollars does he pay? Return only the final number.",
+    "expected_answer": "90",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_017",
+    "task_group": "reasoning",
+    "prompt": "Solve this carefully. A recipe uses 3 eggs per cake. If I want to bake 5 cakes and I already have 4 eggs, how many more eggs do I need? Return only the final number.",
+    "expected_answer": "11",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_018",
+    "task_group": "reasoning",
+    "prompt": "Solve this carefully. A 250-page book is read at a rate of 24 pages per day for 7 days. How many pages remain unread? Return only the final number.",
+    "expected_answer": "82",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_019",
+    "task_group": "transport",
+    "prompt": "Solve this carefully. A bus starts with 48 passengers. Then 19 get off, 26 get on, and 17 get off. How many passengers remain on the bus? Return only the final number.",
+    "expected_answer": "38",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_020",
+    "task_group": "factory",
+    "prompt": "Solve this carefully. One machine makes 18 parts per hour for 7 hours, and another machine makes 14 parts per hour for 5 hours. How many parts are made in total? Return only the final number.",
+    "expected_answer": "196",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_021",
+    "task_group": "ratio",
+    "prompt": "Solve this carefully. If 3 pens cost 9 dollars at a constant price, how many dollars do 7 pens cost? Return only the final number.",
+    "expected_answer": "21",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_022",
+    "task_group": "averages",
+    "prompt": "Solve this carefully. What is the average of 8, 14, and 20? Return only the final number.",
+    "expected_answer": "14",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_023",
+    "task_group": "percentages",
+    "prompt": "Solve this carefully. What is 50 percent of 84, then minus 9? Return only the final number.",
+    "expected_answer": "33",
+    "answer_type": "number"
+  },
+  {
+    "id": "obj_024",
+    "task_group": "packing",
+    "prompt": "Solve this carefully. A farmer packs 9 crates of oranges with 24 oranges in each crate, then sells 57 oranges. How many oranges remain? Return only the final number.",
+    "expected_answer": "159",
+    "answer_type": "number"
+  }
+]

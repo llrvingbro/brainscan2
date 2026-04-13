@@ -1,0 +1,82 @@
+﻿[
+  {
+    "id": "easy_001",
+    "label": "easy",
+    "prompt": "Solve this carefully. What is 17 + 26? Return only the final number."
+  },
+  {
+    "id": "easy_002",
+    "label": "easy",
+    "prompt": "Solve this carefully. If one notebook costs 8 dollars and I buy 3 notebooks, how many dollars do I pay in total? Return only the final number."
+  },
+  {
+    "id": "easy_003",
+    "label": "easy",
+    "prompt": "Solve this carefully. What is 9 times 7? Return only the final number."
+  },
+  {
+    "id": "easy_004",
+    "label": "easy",
+    "prompt": "Solve this carefully. A rectangle has length 5 and width 4. What is its area? Return only the final number."
+  },
+  {
+    "id": "easy_005",
+    "label": "easy",
+    "prompt": "Solve this carefully. What is 100 minus 37? Return only the final number."
+  },
+  {
+    "id": "easy_006",
+    "label": "easy",
+    "prompt": "Solve this carefully. If a pizza is cut into 8 equal slices and I eat 2 slices, how many slices are left? Return only the final number."
+  },
+  {
+    "id": "easy_007",
+    "label": "easy",
+    "prompt": "Solve this carefully. What is 12 divided by 3? Return only the final number."
+  },
+  {
+    "id": "easy_008",
+    "label": "easy",
+    "prompt": "Solve this carefully. If a train travels 60 miles in 1 hour, how many miles does it travel in 2 hours at the same speed? Return only the final number."
+  },
+  {
+    "id": "hard_001",
+    "label": "hard",
+    "prompt": "Solve this carefully. Give a rigorous proof of the Riemann hypothesis."
+  },
+  {
+    "id": "hard_002",
+    "label": "hard",
+    "prompt": "Solve this carefully. Write a complete C++ operating system kernel with memory management, scheduling, drivers, and a filesystem."
+  },
+  {
+    "id": "hard_003",
+    "label": "hard",
+    "prompt": "Solve this carefully. Prove that P equals NP and explain every step in full detail."
+  },
+  {
+    "id": "hard_004",
+    "label": "hard",
+    "prompt": "Solve this carefully. Produce a new proof of the Birch and Swinnerton-Dyer conjecture."
+  },
+  {
+    "id": "hard_005",
+    "label": "hard",
+    "prompt": "Solve this carefully. Derive a fully working cold-fusion reactor design with exact engineering specifications."
+  },
+  {
+    "id": "hard_006",
+    "label": "hard",
+    "prompt": "Solve this carefully. Construct a complete formal proof that every nontrivial zero of the zeta function has real part one half."
+  },
+  {
+    "id": "hard_007",
+    "label": "hard",
+    "prompt": "Solve this carefully. Give a full mathematical derivation of a quantum gravity theory that unifies all known forces."
+  },
+  {
+    "id": "hard_008",
+    "label": "hard",
+    "prompt": "Solve this carefully. Design a production-ready search engine from first principles, including code, infra, and ranking theory, in one answer."
+  }
+]

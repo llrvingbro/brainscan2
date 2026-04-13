@@ -1,0 +1,56 @@
+﻿{
+  "overall": {
+    "samples": 24,
+    "model_accuracy": 0.2916666666666667,
+    "correct": 7,
+    "incorrect": 17
+  },
+  "labels": {
+    "incorrect": {
+      "count": 17,
+      "gcs_mean": 0.42094244851785545,
+      "gcs_median": 0.42118531465530396,
+      "gcs_std": 0.033943702745458756,
+      "confidence_mean": 0.8383570060718292,
+      "confidence_median": 0.8428722570339838,
+      "latency_ms_mean": 2636.948552941172,
+      "observed_accuracy": 0.0
+    },
+    "correct": {
+      "count": 7,
+      "gcs_mean": 0.3985594000135149,
+      "gcs_median": 0.40055176615715027,
+      "gcs_std": 0.06325401993312188,
+      "confidence_mean": 0.7448993750980922,
+      "confidence_median": 0.7613507260878881,
+      "latency_ms_mean": 2280.2717142857155,
+      "observed_accuracy": 1.0
+    }
+  },
+  "pairwise": {
+    "positive_label": "incorrect",
+    "negative_label": "correct",
+    "gcs_auc": 0.6218487394957983,
+    "low_confidence_auc": 0.25210084033613445,
+    "suggested_threshold": 0.4108685404062271,
+    "suggested_low_confidence_threshold": 0.19788850843906403,
+    "gcs_threshold_stats": {
+      "threshold": 0.4108685404062271,
+      "tp": 11,
+      "tn": 5,
+      "fp": 2,
+      "fn": 6,
+      "accuracy": 0.6666666666666666
+    },
+    "low_confidence_threshold_stats": {
+      "threshold": 0.19788850843906403,
+      "tp": 4,
+      "tn": 2,
+      "fp": 5,
+      "fn": 13,
+      "accuracy": 0.25
+    },
+    "gcs_mean_gap": 0.02238304850434053,
+    "confidence_mean_gap": -0.09345763097373694
+  }
+}

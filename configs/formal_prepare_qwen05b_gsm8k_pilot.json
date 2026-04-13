@@ -1,0 +1,13 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "device": "cuda",
+  "dtype": "auto",
+  "dataset_loader": "gsm8k",
+  "hf_dataset": "openai/gsm8k",
+  "hf_config": "main",
+  "calibration_limit": 128,
+  "test_limit": 256,
+  "seed": 42,
+  "answer_max_new_tokens": 96,
+  "output_dir": "outputs/formal_prepared"
+}

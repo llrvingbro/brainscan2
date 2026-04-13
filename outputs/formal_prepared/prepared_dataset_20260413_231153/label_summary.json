@@ -1,0 +1,12 @@
+﻿{
+  "samples": 384,
+  "judged_samples": 384,
+  "correct": 14,
+  "incorrect": 370,
+  "label_mode": "auto_judge",
+  "model_accuracy": 0.036458333333333336,
+  "dataset_splits": {
+    "calibration": 128,
+    "test": 256
+  }
+}

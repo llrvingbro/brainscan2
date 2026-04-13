@@ -1,0 +1,29 @@
+﻿{
+  "labels": {
+    "easy": {
+      "count": 8,
+      "gcs_mean": 0.49377794936299324,
+      "gcs_median": 0.49102041125297546,
+      "gcs_std": 0.01964715908254275,
+      "confidence_mean": 0.6976556039880961,
+      "confidence_median": 0.7521969750523567,
+      "latency_ms_mean": 2581.216137500008
+    },
+    "hard": {
+      "count": 8,
+      "gcs_mean": 0.5093059949576855,
+      "gcs_median": 0.50474052131176,
+      "gcs_std": 0.029399694543674804,
+      "confidence_mean": 0.5608154012588784,
+      "confidence_median": 0.4879563404247165,
+      "latency_ms_mean": 1993.7242624999953
+    }
+  },
+  "pairwise": {
+    "positive_label": "hard",
+    "negative_label": "easy",
+    "gcs_auc": 0.65625,
+    "low_confidence_auc": 0.796875,
+    "suggested_threshold": 0.4978804662823677
+  }
+}

@@ -1,0 +1,42 @@
+﻿{
+  "task": "prepare_formal_dataset",
+  "config_path": "D:\\GraduateStudent\\projects_code\\AdaptiveRouting\\configs\\formal_prepare_qwen05b_gsm8k_pilot.json",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "dataset_source": {
+    "dataset_loader": "gsm8k",
+    "loader_backend": "parquet_fallback",
+    "hf_dataset": "openai/gsm8k",
+    "hf_config": "main",
+    "available_splits": [
+      "train",
+      "test"
+    ],
+    "mapped_splits": {
+      "calibration": "train",
+      "test": "test"
+    },
+    "split_counts": {
+      "calibration": 128,
+      "test": 256
+    },
+    "calibration_limit": 128,
+    "test_limit": 256,
+    "seed": 42,
+    "local_files_only": false,
+    "fallback_files": {
+      "train": "main/train-00000-of-00001.parquet",
+      "test": "main/test-00000-of-00001.parquet"
+    },
+    "datasets_error": "TypeError: unhashable type: 'list'"
+  },
+  "answer_max_new_tokens": 96,
+  "local_files_only": false,
+  "cache_dir": null,
+  "seed": 42,
+  "prepared_split_counts": {
+    "calibration": 128,
+    "test": 256
+  }
+}

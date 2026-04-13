@@ -1,0 +1,15 @@
+﻿{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "device": "cuda",
+  "dtype": "auto",
+  "scan_tokens_list": "6,8,10",
+  "metrics": "tail_ratio,spectral_entropy",
+  "layer_windows": "0:4,4:8,8:12,12:16,16:20,20:24",
+  "window_width": 4,
+  "window_stride": 4,
+  "aggregate_layers": "mean",
+  "top_k": 2,
+  "max_prompt_tokens": 256,
+  "answer_max_new_tokens": 96,
+  "output_dir": "outputs/formal_sweeps"
+}

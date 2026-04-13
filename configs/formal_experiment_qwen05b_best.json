@@ -1,0 +1,13 @@
+﻿{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "device": "cuda",
+  "dtype": "auto",
+  "max_new_tokens": 10,
+  "layer_window": "0:4",
+  "aggregate_layers": "mean",
+  "metric": "tail_ratio",
+  "top_k": 2,
+  "max_prompt_tokens": 256,
+  "answer_max_new_tokens": 96,
+  "output_dir": "outputs/formal_runs"
+}
