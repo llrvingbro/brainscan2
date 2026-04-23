@@ -8,6 +8,5 @@
   "calibration_limit": 128,
   "test_limit": 256,
   "seed": 42,
-  "answer_max_new_tokens": 96,
-  "output_dir": "outputs/formal_prepared"
+  "answer_max_new_tokens": 96
 }

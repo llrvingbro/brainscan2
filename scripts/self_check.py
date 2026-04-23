@@ -9,6 +9,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from adaptive_routing import ScanConfig, compute_geometry_stats, scan_prompt
+from adaptive_routing.deepseek_api import (
+    estimate_usage_cost_usd,
+    parse_chat_completion_payload,
+)
+from adaptive_routing.experiments import (
+    _summarize,
+    build_prompt_for_mode,
+    resolve_scan_prompt,
+)
 
 
 class DummyTokenizer:
@@ -83,9 +92,60 @@ def check_random_model_scan() -> None:
     assert 0.0 <= result.metrics["spectral_entropy"] <= 1.0
 
 
+def check_prompt_and_fixed_thresholds() -> None:
+    sample = {"prompt": "raw prompt", "scan_prompt": "aligned scan prompt"}
+    assert resolve_scan_prompt(sample) == "aligned scan prompt"
+    cot_prompt = build_prompt_for_mode("What is 2 + 2?", scan_prompt_mode="cot")
+    assert "step by step" in cot_prompt
+    assert "Final answer:" in cot_prompt
+
+    records = [
+        {
+            "label": "incorrect",
+            "gcs": 0.9,
+            "mean_token_probability": 0.2,
+            "latency_ms": 1.0,
+            "is_correct": False,
+        },
+        {
+            "label": "correct",
+            "gcs": 0.1,
+            "mean_token_probability": 0.9,
+            "latency_ms": 1.0,
+            "is_correct": True,
+        },
+    ]
+    summary = _summarize(
+        records,
+        fixed_gcs_threshold=0.5,
+        fixed_low_confidence_threshold=0.5,
+        threshold_source="self_check",
+    )
+    fixed = summary["pairwise"]["fixed_thresholds"]
+    assert fixed["gcs"]["balanced_accuracy"] == 1.0
+    assert fixed["low_confidence"]["balanced_accuracy"] == 1.0
+
+
+
+
+def check_deepseek_helpers() -> None:
+    payload = {
+        "model": "deepseek-chat",
+        "choices": [{"message": {"content": "Final answer: 4"}}],
+        "usage": {"prompt_tokens": 1000, "completion_tokens": 500, "total_tokens": 1500},
+    }
+    parsed = parse_chat_completion_payload(payload, latency_ms=12.5)
+    assert parsed.content == "Final answer: 4"
+    assert parsed.prompt_tokens == 1000
+    assert parsed.completion_tokens == 500
+    assert parsed.total_tokens == 1500
+    assert round(estimate_usage_cost_usd(1000, 500, input_price_per_1m=1.0, output_price_per_1m=2.0), 6) == 0.002
+
 def main() -> None:
     check_geometry_direction()
     check_random_model_scan()
+    check_prompt_and_fixed_thresholds()
+    check_deepseek_helpers()
     print("Self-check passed.")
 
 

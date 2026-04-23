@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_OUTPUT_DIR = str(ROOT / "outputs")
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -17,6 +18,8 @@ from adaptive_routing import (
     load_probe_dataset,
     materialize_dataset_labels,
     parse_layer_window,
+    prepare_runtime_dirs,
+    resolve_output_dir,
     run_probe_experiment,
 )
 
@@ -71,6 +74,11 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["auto", "float32", "float16", "bfloat16"],
     )
     parser.add_argument(
+        "--data-root",
+        default=None,
+        help="Optional data-disk root. When set, the default cache becomes <data-root>/hf-cache and outputs default to <data-root>/outputs.",
+    )
+    parser.add_argument(
         "--cache-dir",
         default=None,
         help="Optional Hugging Face cache directory.",
@@ -90,6 +98,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=64,
         help="Max new tokens used when auto-judging objective tasks.",
+    )
+    parser.add_argument(
+        "--scan-prompt-mode",
+        default="judging",
+        choices=["original", "judging", "cot"],
+        help="Prompt mode used for both auto-judging and hidden-state scans.",
     )
     parser.add_argument(
         "--scan-tokens-list",
@@ -117,8 +131,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-prompt-tokens", type=int, default=256)
     parser.add_argument(
         "--output-dir",
-        default=str(ROOT / "outputs"),
-        help="Base directory for sweep outputs.",
+        default=None,
+        help="Base directory for sweep outputs. Defaults to the repo outputs dir, or <data-root>/outputs when --data-root is set.",
     )
     return parser
 
@@ -126,6 +140,17 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
+    args.output_dir = resolve_output_dir(
+        output_dir=args.output_dir,
+        default_output_dir=DEFAULT_OUTPUT_DIR,
+        data_root=args.data_root,
+        relative_subdir=None,
+    )
+    args.cache_dir, _ = prepare_runtime_dirs(
+        cache_dir=args.cache_dir,
+        output_dir=args.output_dir,
+        data_root=args.data_root,
+    )
 
     loaded = load_model_and_tokenizer(
         model_name=args.model,
@@ -141,6 +166,7 @@ def main() -> None:
         device=loaded.device,
         dataset=dataset,
         answer_max_new_tokens=args.answer_max_new_tokens,
+        scan_prompt_mode=args.scan_prompt_mode,
     )
 
     scan_tokens_list = _parse_csv_list(args.scan_tokens_list, int)
@@ -190,10 +216,14 @@ def main() -> None:
             "layer_window": window_text,
             "gcs_auc": pairwise.get("gcs_auc"),
             "low_confidence_auc": pairwise.get("low_confidence_auc"),
+            "suggested_threshold": pairwise.get("suggested_threshold"),
+            "suggested_low_confidence_threshold": pairwise.get("suggested_low_confidence_threshold"),
             "gcs_mean_gap": pairwise.get("gcs_mean_gap"),
             "confidence_mean_gap": pairwise.get("confidence_mean_gap"),
             "gcs_threshold_accuracy": pairwise.get("gcs_threshold_stats", {}).get("accuracy"),
+            "gcs_threshold_balanced_accuracy": pairwise.get("gcs_threshold_stats", {}).get("balanced_accuracy"),
             "low_confidence_threshold_accuracy": pairwise.get("low_confidence_threshold_stats", {}).get("accuracy"),
+            "low_confidence_threshold_balanced_accuracy": pairwise.get("low_confidence_threshold_stats", {}).get("balanced_accuracy"),
             "model_accuracy": summary.get("overall", {}).get("model_accuracy"),
             "positive_label": pairwise.get("positive_label"),
             "negative_label": pairwise.get("negative_label"),
@@ -218,6 +248,7 @@ def main() -> None:
         "device": str(loaded.device),
         "dtype": str(loaded.dtype),
         "label_prep": label_summary,
+        "scan_prompt_mode": args.scan_prompt_mode,
         "scan_tokens_list": scan_tokens_list,
         "metrics": metrics,
         "layer_windows": [_window_to_text(window) for window in windows],
@@ -232,4 +263,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

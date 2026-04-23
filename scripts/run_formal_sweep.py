@@ -1,10 +1,11 @@
-import argparse
+﻿import argparse
 import csv
 import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_OUTPUT_DIR = str(ROOT / "outputs" / "formal_sweeps")
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -17,6 +18,8 @@ from adaptive_routing import (
     materialize_dataset_labels,
     parse_args_with_config,
     parse_csv_list,
+    prepare_runtime_dirs,
+    resolve_output_dir,
     resolve_layer_windows,
     run_scan_sweep,
     save_prepared_dataset_bundle,
@@ -42,6 +45,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--dtype",
         default="auto",
         choices=["auto", "float32", "float16", "bfloat16"],
+    )
+    parser.add_argument(
+        "--data-root",
+        default=None,
+        help="Optional data-disk root. When set, the default cache becomes <data-root>/hf-cache and outputs default to <data-root>/outputs/...",
     )
     parser.add_argument("--cache-dir", default=None, help="Optional Hugging Face cache directory.")
     parser.add_argument(
@@ -99,6 +107,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Max new tokens used when auto-judging raw objective tasks.",
     )
     parser.add_argument(
+        "--scan-prompt-mode",
+        default="judging",
+        choices=["original", "judging", "cot"],
+        help="Prompt mode used for both auto-judging and later hidden-state scans.",
+    )
+    parser.add_argument(
         "--scan-tokens-list",
         default="6,8,10",
         help="Comma-separated scan token counts, e.g. 6,8,10.",
@@ -107,6 +121,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--metrics",
         default="tail_ratio,spectral_entropy",
         help="Comma-separated geometry metrics.",
+    )
+    parser.add_argument(
+        "--hybrid-alphas",
+        default="0.3,0.5,0.7",
+        help="Comma-separated alpha values to evaluate for hybrid routing during calibration sweep.",
     )
     parser.add_argument(
         "--layer-windows",
@@ -124,8 +143,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-prompt-tokens", type=int, default=256)
     parser.add_argument(
         "--output-dir",
-        default=str(ROOT / "outputs" / "formal_sweeps"),
-        help="Base directory for formal sweep outputs.",
+        default=None,
+        help="Base directory for formal sweep outputs. Defaults to the repo outputs dir, or <data-root>/outputs/formal_sweeps when --data-root is set.",
     )
     parser.add_argument(
         "--run-name",
@@ -165,11 +184,13 @@ def _resolve_dataset(args, loaded):
         device=loaded.device,
         dataset=raw_dataset,
         answer_max_new_tokens=args.answer_max_new_tokens,
+        scan_prompt_mode=args.scan_prompt_mode,
     )
     source_info = {
         "mode": "auto_prepared",
         "dataset_source": dataset_source,
         "answer_max_new_tokens": args.answer_max_new_tokens,
+        "scan_prompt_mode": args.scan_prompt_mode,
     }
     return prepared_dataset, label_summary, source_info
 
@@ -183,9 +204,146 @@ def _write_csv(rows, path: Path) -> None:
         writer.writerows(rows)
 
 
+def _as_float(value):
+    if value is None or value == "":
+        return None
+    return float(value)
+
+
+def _scan_config_from_row(row, args) -> dict:
+    return {
+        "max_new_tokens": int(row["scan_tokens"]),
+        "layer_window": row["layer_window"],
+        "aggregate_layers": args.aggregate_layers,
+        "metric": row["metric"],
+        "top_k": args.top_k,
+        "max_prompt_tokens": args.max_prompt_tokens,
+    }
+
+
+def _hybrid_selection_payload(row, selection_metric: str):
+    if selection_metric == "hybrid_auc":
+        return {
+            "hybrid_alpha": _as_float(row.get("hybrid_alpha_for_auc")),
+            "hybrid_auc": _as_float(row.get("hybrid_auc")),
+            "hybrid_threshold_accuracy": _as_float(row.get("hybrid_threshold_accuracy_for_auc")),
+            "hybrid_threshold_balanced_accuracy": _as_float(row.get("hybrid_threshold_balanced_accuracy_for_auc")),
+            "hybrid_threshold": _as_float(row.get("suggested_hybrid_threshold_for_auc")),
+        }
+    return {
+        "hybrid_alpha": _as_float(row.get("hybrid_alpha_for_balanced_accuracy")),
+        "hybrid_auc": _as_float(row.get("hybrid_auc_for_balanced_accuracy")),
+        "hybrid_threshold_accuracy": _as_float(row.get("hybrid_threshold_accuracy")),
+        "hybrid_threshold_balanced_accuracy": _as_float(row.get("hybrid_threshold_balanced_accuracy")),
+        "hybrid_threshold": _as_float(row.get("suggested_hybrid_threshold_for_balanced_accuracy")),
+    }
+
+
+def _decision_entry(row, args, selection_metric: str) -> dict:
+    scores = {
+        "gcs_auc": _as_float(row.get("gcs_auc")),
+        "low_confidence_auc": _as_float(row.get("low_confidence_auc")),
+        "gcs_threshold_accuracy": _as_float(row.get("gcs_threshold_accuracy")),
+        "gcs_threshold_balanced_accuracy": _as_float(row.get("gcs_threshold_balanced_accuracy")),
+        "low_confidence_threshold_accuracy": _as_float(row.get("low_confidence_threshold_accuracy")),
+        "low_confidence_threshold_balanced_accuracy": _as_float(row.get("low_confidence_threshold_balanced_accuracy")),
+        "hybrid_auc": _as_float(row.get("hybrid_auc")),
+        "hybrid_threshold_accuracy": _as_float(row.get("hybrid_threshold_accuracy")),
+        "hybrid_threshold_balanced_accuracy": _as_float(row.get("hybrid_threshold_balanced_accuracy")),
+    }
+    fixed_thresholds = {
+        "gcs": {
+            "threshold": _as_float(row.get("suggested_threshold")),
+            "score": "gcs",
+            "route_when": "score >= threshold",
+        },
+        "low_confidence": {
+            "threshold": _as_float(row.get("suggested_low_confidence_threshold")),
+            "score": "1 - mean_token_probability",
+            "route_when": "score >= threshold",
+        },
+    }
+
+    entry = {
+        "selection_metric": selection_metric,
+        "run_name": row["run_name"],
+        "run_dir": row.get("run_dir"),
+        "scan_config": _scan_config_from_row(row, args),
+        "scores": scores,
+        "fixed_thresholds": fixed_thresholds,
+    }
+
+    if selection_metric in {"hybrid_auc", "hybrid_threshold_balanced_accuracy"}:
+        hybrid_payload = _hybrid_selection_payload(row, selection_metric)
+        entry["hybrid_alpha"] = hybrid_payload["hybrid_alpha"]
+        entry["scores"]["hybrid_auc"] = hybrid_payload["hybrid_auc"]
+        entry["scores"]["hybrid_threshold_accuracy"] = hybrid_payload["hybrid_threshold_accuracy"]
+        entry["scores"]["hybrid_threshold_balanced_accuracy"] = hybrid_payload["hybrid_threshold_balanced_accuracy"]
+        fixed_thresholds["hybrid"] = {
+            "threshold": hybrid_payload["hybrid_threshold"],
+            "score": "alpha * (gcs / gcs_threshold) + (1 - alpha) * ((1 - mean_token_probability) / low_confidence_threshold)",
+            "route_when": "score >= threshold",
+            "alpha": hybrid_payload["hybrid_alpha"],
+            "component_thresholds": {
+                "gcs": fixed_thresholds["gcs"]["threshold"],
+                "low_confidence": fixed_thresholds["low_confidence"]["threshold"],
+            },
+        }
+
+    return entry
+
+
+_SELECTION_COLUMNS = {
+    "selected_by_gcs_auc": "gcs_auc",
+    "selected_by_low_confidence_auc": "low_confidence_auc",
+    "selected_by_gcs_balanced_accuracy": "gcs_threshold_balanced_accuracy",
+    "selected_by_low_confidence_balanced_accuracy": "low_confidence_threshold_balanced_accuracy",
+    "selected_by_hybrid_auc": "hybrid_auc",
+    "selected_by_hybrid_balanced_accuracy": "hybrid_threshold_balanced_accuracy",
+}
+
+
+def _best_row_by_metric(rows, metric_key: str):
+    return sorted(
+        rows,
+        key=lambda row: -float(row.get(metric_key) or 0.0),
+    )[0]
+
+
+def _write_calibration_decision(rows, path: Path, manifest: dict, args) -> dict:
+    if not rows:
+        payload = {"task": "calibration_decision", "manifest": manifest, "error": "no_sweep_rows"}
+        write_json(path, payload)
+        return payload
+
+    payload = {
+        "task": "calibration_decision",
+        "manifest": manifest,
+    }
+    for selection_key, metric_key in _SELECTION_COLUMNS.items():
+        payload[selection_key] = _decision_entry(
+            _best_row_by_metric(rows, metric_key),
+            args,
+            metric_key,
+        )
+    write_json(path, payload)
+    return payload
+
+
 def main() -> None:
     parser = build_parser()
     args = parse_args_with_config(parser)
+    args.output_dir = resolve_output_dir(
+        output_dir=args.output_dir,
+        default_output_dir=DEFAULT_OUTPUT_DIR,
+        data_root=args.data_root,
+        relative_subdir="formal_sweeps",
+    )
+    args.cache_dir, _ = prepare_runtime_dirs(
+        cache_dir=args.cache_dir,
+        output_dir=args.output_dir,
+        data_root=args.data_root,
+    )
 
     loaded = load_model_and_tokenizer(
         model_name=args.model,
@@ -199,6 +357,7 @@ def main() -> None:
 
     scan_tokens_list = parse_csv_list(args.scan_tokens_list, int)
     metrics = parse_csv_list(args.metrics, str)
+    hybrid_alphas = parse_csv_list(args.hybrid_alphas, float)
     windows = resolve_layer_windows(
         num_hidden_layers=loaded.model.config.num_hidden_layers,
         explicit_windows=args.layer_windows,
@@ -235,6 +394,7 @@ def main() -> None:
         aggregate_layers=args.aggregate_layers,
         top_k=args.top_k,
         max_prompt_tokens=args.max_prompt_tokens,
+        hybrid_alphas=hybrid_alphas,
     )
     _write_csv(sweep_rows, output_root / "sweep_results.csv")
 
@@ -244,6 +404,7 @@ def main() -> None:
         "model": args.model,
         "device": str(loaded.device),
         "dtype": str(loaded.dtype),
+        "data_root": args.data_root,
         "local_files_only": bool(args.local_files_only),
         "cache_dir": args.cache_dir,
         "dataset_source": source_info,
@@ -251,15 +412,24 @@ def main() -> None:
         "selected_split_counts": summarize_dataset_splits(selected_dataset),
         "scan_tokens_list": scan_tokens_list,
         "metrics": metrics,
+        "hybrid_alphas": hybrid_alphas,
         "layer_windows": [window_to_text(window) for window in windows],
         "aggregate_layers": args.aggregate_layers,
         "top_k": args.top_k,
         "max_prompt_tokens": args.max_prompt_tokens,
+        "scan_prompt_mode": getattr(args, "scan_prompt_mode", None),
     }
+    decision_payload = _write_calibration_decision(
+        sweep_rows,
+        output_root / "calibration_decision.json",
+        manifest,
+        args,
+    )
     summary_payload = {
         "manifest": manifest,
         "label_prep": label_summary,
         "best_by_gcs_auc": sweep_rows[:5],
+        "calibration_decision": decision_payload,
     }
     write_json(output_root / "sweep_manifest.json", manifest)
     write_json(output_root / "sweep_summary.json", summary_payload)
@@ -270,4 +440,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

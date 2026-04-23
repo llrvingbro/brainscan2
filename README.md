@@ -50,6 +50,22 @@ For GSM8K, the new dependency is `datasets`.
 python scripts/self_check.py
 ```
 
+## Cloud Data Disk
+
+When running on a cloud VM, you can point the project at a data disk with `--data-root`.
+
+- Model weights and dataset downloads go to `<data-root>/hf-cache`
+- Experiment outputs go to `<data-root>/outputs/...`
+- Matplotlib cache goes to `<data-root>/matplotlib`
+
+Example:
+
+```bash
+python scripts/prepare_formal_dataset.py \
+  --config configs/formal_prepare_qwen05b_gsm8k_pilot.json \
+  --data-root /data/brainscan
+```
+
 ## Quick Prototype Workflow
 
 Single judged run:
@@ -164,10 +180,13 @@ Current templates:
 
 - `configs/formal_prepare_qwen05b_local.json`
 - `configs/formal_prepare_qwen05b_gsm8k_pilot.json`
+- `configs/formal_prepare_qwen7b_gsm8k.json`
 - `configs/formal_experiment_qwen05b_best.json`
 - `configs/formal_experiment_qwen05b_gsm8k_test.json`
+- `configs/formal_experiment_qwen7b_gsm8k_test.json`
 - `configs/formal_sweep_qwen05b_local.json`
 - `configs/formal_sweep_qwen05b_gsm8k_calibration.json`
+- `configs/formal_sweep_qwen7b_gsm8k_calibration.json`
 
 The config file provides defaults, and CLI flags override them. That means you can keep a stable template in version control and only override the small parts that change, such as:
 

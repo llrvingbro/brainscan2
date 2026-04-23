@@ -12,6 +12,7 @@ from adaptive_routing import (
     generate_completion,
     load_model_and_tokenizer,
     parse_layer_window,
+    prepare_runtime_dirs,
     scan_prompt,
 )
 
@@ -31,6 +32,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--dtype",
         default="auto",
         choices=["auto", "float32", "float16", "bfloat16"],
+    )
+    parser.add_argument(
+        "--data-root",
+        default=None,
+        help="Optional data-disk root. When set, the default cache becomes <data-root>/hf-cache.",
     )
     parser.add_argument(
         "--cache-dir",
@@ -67,6 +73,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
+    args.cache_dir, _ = prepare_runtime_dirs(
+        cache_dir=args.cache_dir,
+        output_dir=None,
+        data_root=args.data_root,
+    )
 
     loaded = load_model_and_tokenizer(
         model_name=args.model,

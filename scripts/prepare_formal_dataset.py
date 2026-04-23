@@ -1,9 +1,10 @@
-import argparse
+﻿import argparse
 import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_OUTPUT_DIR = str(ROOT / "outputs" / "formal_prepared")
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -14,6 +15,8 @@ from adaptive_routing import (
     load_model_and_tokenizer,
     materialize_dataset_labels,
     parse_args_with_config,
+    prepare_runtime_dirs,
+    resolve_output_dir,
     save_prepared_dataset_bundle,
     summarize_dataset_splits,
     write_json,
@@ -35,6 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--dtype",
         default="auto",
         choices=["auto", "float32", "float16", "bfloat16"],
+    )
+    parser.add_argument(
+        "--data-root",
+        default=None,
+        help="Optional data-disk root. When set, the default cache becomes <data-root>/hf-cache and outputs default to <data-root>/outputs/...",
     )
     parser.add_argument("--cache-dir", default=None, help="Optional Hugging Face cache directory.")
     parser.add_argument(
@@ -91,9 +99,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Max new tokens used when auto-judging objective tasks.",
     )
     parser.add_argument(
+        "--scan-prompt-mode",
+        default="judging",
+        choices=["original", "judging", "cot"],
+        help="Prompt stored as scan_prompt in the prepared bundle. Use cot to scan step-by-step reasoning.",
+    )
+    parser.add_argument(
         "--output-dir",
-        default=str(ROOT / "outputs" / "formal_prepared"),
-        help="Base directory for prepared dataset outputs.",
+        default=None,
+        help="Base directory for prepared dataset outputs. Defaults to the repo outputs dir, or <data-root>/outputs/formal_prepared when --data-root is set.",
     )
     parser.add_argument(
         "--run-name",
@@ -106,6 +120,17 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     parser = build_parser()
     args = parse_args_with_config(parser)
+    args.output_dir = resolve_output_dir(
+        output_dir=args.output_dir,
+        default_output_dir=DEFAULT_OUTPUT_DIR,
+        data_root=args.data_root,
+        relative_subdir="formal_prepared",
+    )
+    args.cache_dir, _ = prepare_runtime_dirs(
+        cache_dir=args.cache_dir,
+        output_dir=args.output_dir,
+        data_root=args.data_root,
+    )
 
     loaded = load_model_and_tokenizer(
         model_name=args.model,
@@ -134,6 +159,7 @@ def main() -> None:
         device=loaded.device,
         dataset=raw_dataset,
         answer_max_new_tokens=args.answer_max_new_tokens,
+        scan_prompt_mode=args.scan_prompt_mode,
     )
 
     split_counts = summarize_dataset_splits(prepared_dataset)
@@ -144,8 +170,10 @@ def main() -> None:
         "model": args.model,
         "device": str(loaded.device),
         "dtype": str(loaded.dtype),
+        "data_root": args.data_root,
         "dataset_source": dataset_source,
         "answer_max_new_tokens": args.answer_max_new_tokens,
+        "scan_prompt_mode": args.scan_prompt_mode,
         "local_files_only": bool(args.local_files_only),
         "cache_dir": args.cache_dir,
         "seed": args.seed,
@@ -165,4 +193,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

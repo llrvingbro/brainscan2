@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_OUTPUT_DIR = str(ROOT / "outputs")
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -13,6 +14,8 @@ from adaptive_routing import (
     load_probe_dataset,
     materialize_dataset_labels,
     parse_layer_window,
+    prepare_runtime_dirs,
+    resolve_output_dir,
     run_probe_experiment,
 )
 
@@ -32,6 +35,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="auto",
         choices=["auto", "float32", "float16", "bfloat16"],
         help="Auto uses fp16 on CUDA and fp32 on CPU.",
+    )
+    parser.add_argument(
+        "--data-root",
+        default=None,
+        help="Optional data-disk root. When set, the default cache becomes <data-root>/hf-cache and outputs default to <data-root>/outputs.",
     )
     parser.add_argument(
         "--cache-dir",
@@ -56,6 +64,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Max new tokens used when auto-judging objective tasks.",
     )
     parser.add_argument(
+        "--scan-prompt-mode",
+        default="judging",
+        choices=["original", "judging", "cot"],
+        help="Prompt mode used for both auto-judging and hidden-state scans.",
+    )
+    parser.add_argument(
         "--layer-window",
         default="auto",
         help="Use auto or an interval like 8:12.",
@@ -74,8 +88,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-prompt-tokens", type=int, default=256)
     parser.add_argument(
         "--output-dir",
-        default=str(ROOT / "outputs"),
-        help="Base directory for experiment outputs.",
+        default=None,
+        help="Base directory for experiment outputs. Defaults to the repo outputs dir, or <data-root>/outputs when --data-root is set.",
     )
     return parser
 
@@ -83,6 +97,17 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
+    args.output_dir = resolve_output_dir(
+        output_dir=args.output_dir,
+        default_output_dir=DEFAULT_OUTPUT_DIR,
+        data_root=args.data_root,
+        relative_subdir=None,
+    )
+    args.cache_dir, _ = prepare_runtime_dirs(
+        cache_dir=args.cache_dir,
+        output_dir=args.output_dir,
+        data_root=args.data_root,
+    )
 
     dataset = load_probe_dataset(Path(args.dataset))
     scan_config = ScanConfig(
@@ -108,6 +133,7 @@ def main() -> None:
         device=loaded.device,
         dataset=dataset,
         answer_max_new_tokens=args.answer_max_new_tokens,
+        scan_prompt_mode=args.scan_prompt_mode,
     )
     records, summary, output_dir = run_probe_experiment(
         model=loaded.model,

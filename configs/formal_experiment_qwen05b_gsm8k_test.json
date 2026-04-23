@@ -8,6 +8,5 @@
   "aggregate_layers": "mean",
   "metric": "tail_ratio",
   "top_k": 2,
-  "max_prompt_tokens": 256,
-  "output_dir": "outputs/formal_runs"
+  "max_prompt_tokens": 256
 }

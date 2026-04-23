@@ -8,6 +8,5 @@
   "metric": "tail_ratio",
   "top_k": 2,
   "max_prompt_tokens": 256,
-  "answer_max_new_tokens": 96,
-  "output_dir": "outputs/formal_runs"
+  "answer_max_new_tokens": 96
 }

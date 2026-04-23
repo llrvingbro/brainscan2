@@ -10,6 +10,5 @@
   "window_stride": 4,
   "aggregate_layers": "mean",
   "top_k": 2,
-  "max_prompt_tokens": 256,
-  "output_dir": "outputs/formal_sweeps"
+  "max_prompt_tokens": 256
 }

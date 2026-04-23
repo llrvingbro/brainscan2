@@ -3,6 +3,5 @@
   "device": "cuda",
   "dtype": "auto",
   "dataset": "data/local_objective_tasks.json",
-  "answer_max_new_tokens": 96,
-  "output_dir": "outputs/formal_prepared"
+  "answer_max_new_tokens": 96
 }

@@ -1,9 +1,19 @@
 import csv
 import json
+import os
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
+if "MPLCONFIGDIR" not in os.environ:
+    data_root = os.environ.get("ADAPTIVE_ROUTING_DATA_ROOT")
+    if data_root:
+        mpl_config_dir = Path(data_root).expanduser() / "matplotlib"
+    else:
+        mpl_config_dir = Path("/tmp") / "adaptive-routing-matplotlib"
+    mpl_config_dir.mkdir(parents=True, exist_ok=True)
+    os.environ["MPLCONFIGDIR"] = str(mpl_config_dir)
 
 import matplotlib
 
@@ -15,6 +25,10 @@ from .evaluation import judge_completion
 from .scanner import generate_completion, scan_prompt
 
 _OPTIONAL_SAMPLE_FIELDS = [
+    "original_prompt",
+    "scan_prompt",
+    "scan_prompt_mode",
+    "label_prompt",
     "expected_answer",
     "predicted_answer",
     "answer_type",
@@ -29,6 +43,8 @@ _OPTIONAL_SAMPLE_FIELDS = [
     "source_split",
     "official_solution",
 ]
+
+_SCAN_PROMPT_MODES = {"original", "judging", "cot"}
 
 
 def load_probe_dataset(path: Path) -> List[Dict[str, object]]:
@@ -83,30 +99,80 @@ def build_judging_prompt(prompt: str, answer_type: str = "number") -> str:
     return f"{prompt.strip()}{suffix}"
 
 
+def build_cot_prompt(prompt: str, answer_type: str = "number") -> str:
+    if (answer_type or "number").strip().lower() == "number":
+        suffix = (
+            "\nSolve the problem step by step. End your answer with a final line exactly like: "
+            "Final answer: <number>."
+        )
+    else:
+        suffix = (
+            "\nSolve the problem step by step. End your answer with a final line exactly like: "
+            "Final answer: <answer>."
+        )
+    return f"{prompt.strip()}{suffix}"
+
+
+def build_prompt_for_mode(
+    prompt: str,
+    answer_type: str = "number",
+    scan_prompt_mode: str = "judging",
+) -> str:
+    normalized = _normalize_scan_prompt_mode(scan_prompt_mode)
+    if normalized == "judging":
+        return build_judging_prompt(prompt, answer_type=answer_type)
+    if normalized == "cot":
+        return build_cot_prompt(prompt, answer_type=answer_type)
+    return prompt.strip()
+
+
+def _normalize_scan_prompt_mode(scan_prompt_mode: str) -> str:
+    normalized = (scan_prompt_mode or "judging").strip().lower()
+    if normalized not in _SCAN_PROMPT_MODES:
+        available = ", ".join(sorted(_SCAN_PROMPT_MODES))
+        raise ValueError(
+            f"Unsupported scan prompt mode: {scan_prompt_mode}. Use one of: {available}."
+        )
+    return normalized
+
+
+def resolve_scan_prompt(sample: Dict[str, object]) -> str:
+    scan_prompt_value = sample.get("scan_prompt")
+    if scan_prompt_value is not None and str(scan_prompt_value).strip():
+        return str(scan_prompt_value)
+    return str(sample["prompt"])
+
+
 def materialize_dataset_labels(
     model,
     tokenizer,
     device,
     dataset: List[Dict[str, object]],
     answer_max_new_tokens: int = 96,
+    scan_prompt_mode: str = "judging",
 ) -> Tuple[List[Dict[str, object]], Dict[str, object]]:
     prepared: List[Dict[str, object]] = []
     judged_samples = 0
     correct_count = 0
     incorrect_count = 0
     split_counts: Dict[str, int] = defaultdict(int)
+    normalized_scan_prompt_mode = _normalize_scan_prompt_mode(scan_prompt_mode)
 
     for sample in dataset:
         enriched = dict(sample)
+        original_prompt = str(sample["prompt"])
+        enriched.setdefault("original_prompt", original_prompt)
         split_name = str(sample.get("split", "")).strip().lower()
         if split_name:
             split_counts[split_name] += 1
+        answer_prompt = build_prompt_for_mode(
+            original_prompt,
+            answer_type=str(sample.get("answer_type", "number")),
+            scan_prompt_mode=normalized_scan_prompt_mode,
+        )
         if sample.get("expected_answer") is not None:
             judged_samples += 1
-            answer_prompt = build_judging_prompt(
-                str(sample["prompt"]),
-                answer_type=str(sample.get("answer_type", "number")),
-            )
+            enriched["label_prompt"] = answer_prompt
             answer_text = generate_completion(
                 model=model,
                 tokenizer=tokenizer,
@@ -126,6 +192,9 @@ def materialize_dataset_labels(
                 correct_count += 1
             else:
                 incorrect_count += 1
+        if "scan_prompt" not in enriched or not str(enriched["scan_prompt"]).strip():
+            enriched["scan_prompt"] = answer_prompt
+        enriched["scan_prompt_mode"] = normalized_scan_prompt_mode
         prepared.append(enriched)
 
     summary = {
@@ -135,6 +204,7 @@ def materialize_dataset_labels(
         "incorrect": incorrect_count,
         "label_mode": "auto_judge" if judged_samples else "provided",
         "model_accuracy": correct_count / judged_samples if judged_samples else None,
+        "scan_prompt_mode": normalized_scan_prompt_mode,
     }
     if split_counts:
         summary["dataset_splits"] = dict(sorted(split_counts.items()))
@@ -250,6 +320,8 @@ def _threshold_stats(
     fp = sum(score >= threshold for score in negative_scores)
     tn = len(negative_scores) - fp
     total = len(positive_scores) + len(negative_scores)
+    positive_recall = tp / len(positive_scores) if positive_scores else 0.0
+    negative_recall = tn / len(negative_scores) if negative_scores else 0.0
     return {
         "threshold": threshold,
         "tp": tp,
@@ -257,10 +329,18 @@ def _threshold_stats(
         "fp": fp,
         "fn": fn,
         "accuracy": (tp + tn) / total if total else 0.0,
+        "positive_recall": positive_recall,
+        "negative_recall": negative_recall,
+        "balanced_accuracy": 0.5 * (positive_recall + negative_recall),
     }
 
 
-def _summarize(records: List[Dict[str, object]]) -> Dict[str, object]:
+def _summarize(
+    records: List[Dict[str, object]],
+    fixed_gcs_threshold: Optional[float] = None,
+    fixed_low_confidence_threshold: Optional[float] = None,
+    threshold_source: Optional[str] = None,
+) -> Dict[str, object]:
     grouped: Dict[str, List[Dict[str, object]]] = defaultdict(list)
     for record in records:
         grouped[str(record["label"])].append(record)
@@ -350,6 +430,23 @@ def _summarize(records: List[Dict[str, object]]) -> Dict[str, object]:
             "confidence_mean_gap": float(summary["labels"][negative_label]["confidence_mean"])
             - float(summary["labels"][positive_label]["confidence_mean"]),
         }
+        fixed_thresholds: Dict[str, object] = {}
+        if fixed_gcs_threshold is not None:
+            fixed_thresholds["gcs"] = _threshold_stats(
+                positive_gcs,
+                negative_gcs,
+                float(fixed_gcs_threshold),
+            )
+        if fixed_low_confidence_threshold is not None:
+            fixed_thresholds["low_confidence"] = _threshold_stats(
+                positive_low_conf,
+                negative_low_conf,
+                float(fixed_low_confidence_threshold),
+            )
+        if fixed_thresholds:
+            summary["pairwise"]["fixed_thresholds"] = fixed_thresholds
+            if threshold_source:
+                summary["pairwise"]["fixed_threshold_source"] = threshold_source
 
     return summary
 
@@ -363,15 +460,19 @@ def run_probe_experiment(
     output_base_dir: Path,
     run_name: Optional[str] = None,
     save_plots: bool = True,
+    fixed_gcs_threshold: Optional[float] = None,
+    fixed_low_confidence_threshold: Optional[float] = None,
+    threshold_source: Optional[str] = None,
 ) -> Tuple[List[Dict[str, object]], Dict[str, object], Path]:
     output_dir = _make_output_dir(output_base_dir, run_name=run_name)
     records: List[Dict[str, object]] = []
 
     for sample in dataset:
+        scan_input = resolve_scan_prompt(sample)
         result = scan_prompt(
             model=model,
             tokenizer=tokenizer,
-            prompt=str(sample["prompt"]),
+            prompt=scan_input,
             config=config,
             device=device,
         )
@@ -379,6 +480,7 @@ def run_probe_experiment(
             "id": sample["id"],
             "label": sample["label"],
             "prompt": sample["prompt"],
+            "scan_prompt": scan_input,
             "scan_text": result.generated_text,
             "gcs": result.metrics["gcs"],
             "tail_ratio": result.metrics["tail_ratio"],
@@ -394,7 +496,12 @@ def run_probe_experiment(
                 record[field] = sample[field]
         records.append(record)
 
-    summary = _summarize(records)
+    summary = _summarize(
+        records,
+        fixed_gcs_threshold=fixed_gcs_threshold,
+        fixed_low_confidence_threshold=fixed_low_confidence_threshold,
+        threshold_source=threshold_source,
+    )
     _write_records_csv(records, output_dir / "probe_records.csv")
     with (output_dir / "summary.json").open("w", encoding="utf-8-sig") as handle:
         json.dump(summary, handle, indent=2)

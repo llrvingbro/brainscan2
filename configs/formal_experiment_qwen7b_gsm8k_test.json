@@ -1,0 +1,12 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "device": "cuda",
+  "dtype": "auto",
+  "dataset_split": "test",
+  "max_new_tokens": 10,
+  "layer_window": "0:4",
+  "aggregate_layers": "mean",
+  "metric": "tail_ratio",
+  "top_k": 2,
+  "max_prompt_tokens": 256
+}
